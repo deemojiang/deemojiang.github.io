@@ -2212,10 +2212,8 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
   <script src="anquan_data.js"></script>
-  <script src="yuqing_data.js"></script>
+  <script src="yuqing_summary.js"></script>
   
   <script>
 (function () {
@@ -2486,10 +2484,17 @@
   }
 
   function aggregateVoiceByMonthKeys(rows, keys) {
-    const voice = Object.fromEntries(keys.map((k) => [k, 0]));
-    const count = Object.fromEntries(keys.map((k) => [k, 0]));
-    const negVoice = Object.fromEntries(keys.map((k) => [k, 0]));
-    const highN = Object.fromEntries(keys.map((k) => [k, 0]));
+    var voice = {};
+    var count = {};
+    var negVoice = {};
+    var highN = {};
+    var zi;
+    for (zi = 0; zi < keys.length; zi++) {
+      voice[keys[zi]] = 0;
+      count[keys[zi]] = 0;
+      negVoice[keys[zi]] = 0;
+      highN[keys[zi]] = 0;
+    }
     rows.forEach((r) => {
       const d = parseYuqingTime(r);
       if (!d) return;
@@ -2555,16 +2560,20 @@
     if (typeof Chart === "undefined") return;
     applyChartTheme();
 
-    const yq = filterByRole(mockYuqing, "ent", YUQING_FOCUS_ENT);
+    var pack = yqStatPack();
+    const yq = pack ? [] : filterByRole(mockYuqing, "ent", YUQING_FOCUS_ENT);
     const qq = filterByRole(mockQinquan, "ent");
     const aq = getAnquanRoleScopedRows();
-    const yqAll = isPlatform() ? mockYuqing : yq;
+    const yqAll = pack ? [] : (isPlatform() ? mockYuqing : yq);
+    const yqCount = pack ? pack.total : yq.length;
     const qqAll = isPlatform() ? mockQinquan : qq;
     const aqAll = isPlatform() ? mockAnquan : aq;
 
     const yqAxis = monthAxis2026Ytd();
     const m12 = monthLabels12();
-    const yqVoiceM = aggregateVoiceByMonthKeys(yq, yqAxis.keys);
+    const yqVoiceM = pack
+      ? { voice: yqMonthSeries(pack.voice, yqAxis.keys), negVoice: yqMonthSeries(pack.negVoice, yqAxis.keys), count: yqMonthSeries(pack.count, yqAxis.keys) }
+      : aggregateVoiceByMonthKeys(yq, yqAxis.keys);
     /** 首页侵权/安全：企业视角下无数据则不垫全量，避免误判 */
     const qqEff = qq.length ? qq : mockQinquan;
     const aqEff = aq;
@@ -2647,8 +2656,9 @@
       },
     });
 
-    const srcHome = countByField(yq, (r) => (r.src || "").trim() || "未标注");
-    const srcHomeTop = topNMap(srcHome, 12, "其他");
+    const srcHomeTop = pack
+      ? { labels: pack.srcLabels || [], data: pack.srcData || [] }
+      : topNMap(countByField(yq, (r) => (r.src || "").trim() || "未标注"), 12, "其他");
     pushChart({
       id: "chart-cp-yq-channel",
       config: {
@@ -2671,12 +2681,28 @@
     });
 
     let entLabs = (isPlatform() ? enterprises : [YUQING_FOCUS_ENT]).filter(function (e) {
-      return yqAll.some(function (r) { return r.ent === e; })
+      var be = window.YUQING_SUMMARY && window.YUQING_SUMMARY.byEnt ? window.YUQING_SUMMARY.byEnt[e] : null;
+      var hasYq = be && be.total ? true : yqAll.some(function (r) { return r.ent === e; });
+      return hasYq
         || qqAll.some(function (r) { return r.ent === e; })
         || aqAll.some(function (r) { return matchAnquanEnterprisePick(r, e); });
     });
     if (!entLabs.length) entLabs.push(YUQING_FOCUS_ENT);
-    const entYq = entLabs.map((e) => yqAll.filter((r) => r.ent === e).length);
+    function entYqCount(e) {
+      var be = window.YUQING_SUMMARY && window.YUQING_SUMMARY.byEnt ? window.YUQING_SUMMARY.byEnt[e] : null;
+      if (be) return be.total || 0;
+      var n = 0;
+      yqAll.forEach(function (r) { if (r.ent === e) n++; });
+      return n;
+    }
+    function entYqLevel(e, lv) {
+      var be = window.YUQING_SUMMARY && window.YUQING_SUMMARY.byEnt ? window.YUQING_SUMMARY.byEnt[e] : null;
+      if (be && be.byLevel) return be.byLevel[lv] || 0;
+      var n = 0;
+      yqAll.forEach(function (r) { if (r.ent === e && r.level === lv) n++; });
+      return n;
+    }
+    const entYq = entLabs.map((e) => entYqCount(e));
     const entQq = entLabs.map((e) => qqAll.filter((r) => r.ent === e).length);
     const entAq = entLabs.map((e) => aqAll.filter((r) => matchAnquanEnterprisePick(r, e)).length);
 
@@ -2705,9 +2731,9 @@
         },
       });
     } else {
-      const lvlH = entLabs.map((e) => yqAll.filter((r) => r.ent === e && r.level === "高").length);
-      const lvlM = entLabs.map((e) => yqAll.filter((r) => r.ent === e && r.level === "中").length);
-      const lvlL = entLabs.map((e) => yqAll.filter((r) => r.ent === e && r.level === "低").length);
+      const lvlH = entLabs.map((e) => entYqLevel(e, "高"));
+      const lvlM = entLabs.map((e) => entYqLevel(e, "中"));
+      const lvlL = entLabs.map((e) => entYqLevel(e, "低"));
       pushChart({
         id: "chart-cp-ent-compare",
         config: {
@@ -2830,7 +2856,7 @@
       Math.min(100, 52 + Math.round(AQ_ONLINE_SESSIONS / 800)),
       Math.min(100, 70 + Math.round(AQ_APP_TRAFFIC_MB[0] / 800)),
       Math.min(100, 48 + nAq * 4),
-      Math.min(100, 62 + Math.round(yq.length * 1.2)),
+      Math.min(100, 62 + Math.round(yqCount * 1.2)),
     ];
     pushChart({
       id: "chart-cp-aq-radar",
@@ -2865,8 +2891,8 @@
       },
     });
 
-    const yqDone = yq.filter((x) => x.status === "已归档" || x.status === "已核实" || x.status === "已监测").length;
-    const yqIng = Math.max(0, yq.length - yqDone);
+    const yqDone = pack ? pack.doneDonut : yq.filter((x) => x.status === "已归档" || x.status === "已核实" || x.status === "已监测").length;
+    const yqIng = Math.max(0, yqCount - yqDone);
     const qqIng = qqEff.filter((x) => x.status === "在办").length;
     const qqDone = Math.max(0, qqEff.length - qqIng);
     const aqHigh = aqEff.filter((x) => x.level === "高危" || x.level === "严重").length;
@@ -2954,9 +2980,48 @@
   const topBar = document.getElementById("topBar");
   const roleSwitchWrap = document.getElementById("roleSwitchWrap");
 
-  const mockYuqing = (Array.isArray(window.YUQING_FROM_XLSX) ? window.YUQING_FROM_XLSX : [])
-    .map(function (r) { return keepEnrolled(r, "ent"); })
-    .filter(Boolean);
+  let mockYuqing = [];
+  let yuqingDetailState = "";
+  function ensureYuqingDetail(done) {
+    if (yuqingDetailState === "ready") {
+      if (done) done();
+      return;
+    }
+    if (yuqingDetailState === "loading") {
+      var wait = setInterval(function () {
+        if (yuqingDetailState !== "loading") {
+          clearInterval(wait);
+          if (done) done();
+        }
+      }, 300);
+      return;
+    }
+    yuqingDetailState = "loading";
+    var s = document.createElement("script");
+    s.src = "yuqing_data.js";
+    s.onload = function () {
+      try {
+        var src = Array.isArray(window.YUQING_FROM_XLSX) ? window.YUQING_FROM_XLSX : [];
+        var out = [];
+        var i;
+        for (i = 0; i < src.length; i++) {
+          var row = keepEnrolled(src[i], "ent");
+          if (row) out.push(row);
+        }
+        mockYuqing = out;
+        yuqingDetailState = "ready";
+        fillYuqingSrcFilter();
+      } catch (err) {
+        yuqingDetailState = "fail";
+      }
+      if (done) done();
+    };
+    s.onerror = function () {
+      yuqingDetailState = "fail";
+      if (done) done();
+    };
+    document.body.appendChild(s);
+  }
 
   const mockQinquan = [
     { id: "QQ-2026-0152", type: "商标侵权", ent: "天能集团", summary: "短视频账号昵称/头像近似品牌（示意）", src: "阿里线索平台", status: "在办", platform: "抖音" },
@@ -3161,21 +3226,37 @@
     fillSel("flt-aq-ent", aqEntOpts);
   }
 
+  function yqStatPack() {
+    var s = window.YUQING_SUMMARY;
+    if (!s) return null;
+    if (isPlatform()) return s.all;
+    return s.byEnt[YUQING_FOCUS_ENT] || s.empty;
+  }
+  function yqMonthSeries(map, keys) {
+    var out = [];
+    var i;
+    for (i = 0; i < keys.length; i++) {
+      out.push(map && map[keys[i]] != null ? map[keys[i]] : 0);
+    }
+    return out;
+  }
+
   function renderHomeKpis() {
     rebuildAnquanDerivedForHomeScope();
-    const yq = filterByRole(mockYuqing, "ent", YUQING_FOCUS_ENT);
+    var pack = yqStatPack();
+    const yq = pack ? [] : filterByRole(mockYuqing, "ent", YUQING_FOCUS_ENT);
     const qq = filterByRole(mockQinquan, "ent");
     const aq = getAnquanRoleScopedRows();
-    const yqAll = isPlatform() ? mockYuqing : yq;
+    const yqAll = pack ? [] : (isPlatform() ? mockYuqing : yq);
     const qqAll = isPlatform() ? mockQinquan : qq;
     const aqAll = isPlatform() ? mockAnquan : aq;
 
     const ovTitle = document.getElementById("homeOverviewTitle");
     if (ovTitle) ovTitle.textContent = isPlatform() ? "全县态势总览" : "本企业态势总览（天能控股集团）";
 
-    const near = yq.filter((x) => x.status === "待研判").length;
-    const over = yq.filter((x) => x.status === "已超期").length;
-    const severe = yq.filter((x) => x.level === "高" && x.status !== "已处置" && x.status !== "已办结").length;
+    const near = pack ? pack.near : yq.filter((x) => x.status === "待研判").length;
+    const over = pack ? pack.over : yq.filter((x) => x.status === "已超期").length;
+    const severe = pack ? pack.severe : yq.filter((x) => x.level === "高" && x.status !== "已处置" && x.status !== "已办结").length;
     const elN = document.getElementById("cp-al-near");
     const elO = document.getElementById("cp-al-over");
     const elS = document.getElementById("cp-al-severe");
@@ -3187,7 +3268,7 @@
     const riskIdx = Math.min(
       100,
       Math.round(
-        yq.filter((x) => x.level === "高").length * 6 +
+        (pack ? pack.high : yq.filter((x) => x.level === "高").length) * 6 +
           qq.filter((x) => x.status === "在办").length * 3 +
           highAqCount * 5 +
           28
@@ -3198,7 +3279,7 @@
     const mYq = document.getElementById("cp-mega-yq");
     const mR = document.getElementById("cp-mega-risk");
     if (mEnt) mEnt.textContent = String(isPlatform() ? enterprises.length : 1);
-    if (mYq) mYq.textContent = String(yq.length);
+    if (mYq) mYq.textContent = String(pack ? pack.total : yq.length);
     if (mR) mR.textContent = String(riskIdx);
 
     const podium = document.getElementById("cp-podium-wrap");
@@ -3206,8 +3287,8 @@
       const qqDone = qq.filter((x) => x.status === "已办结").length;
       const rate = qq.length ? Math.round((100 * qqDone) / qq.length) : 0;
       const items = [
-        [yq.filter((x) => x.status === "待研判").length, "舆情待研判"],
-        [yq.filter((x) => x.sentiment === "正面").length, "舆情正面"],
+        [pack ? pack.near : yq.filter((x) => x.status === "待研判").length, "舆情待研判"],
+        [pack ? pack.positive : yq.filter((x) => x.sentiment === "正面").length, "舆情正面"],
         [qq.filter((x) => x.status === "在办").length, "线索在办"],
         [rate + "%", "线索办结率"],
         [AQ_LOG_TOTAL.toLocaleString(), "入侵防御日志累计"],
@@ -3225,19 +3306,24 @@
 
     const rankBody = document.getElementById("cp-rank-yuqing-body");
     if (rankBody) {
-      const agg = {};
-      yqAll.forEach((r) => {
-        if (!agg[r.ent]) agg[r.ent] = { n: 0, hi: 0 };
-        agg[r.ent].n++;
-        if (r.level === "高") agg[r.ent].hi++;
-      });
-      const rows = Object.entries(agg)
-        .map(([ent, v]) => ({
-          ent,
-          score: v.n * 8 + v.hi * 22,
-          hiPct: v.n ? Math.round((100 * v.hi) / v.n) : 0,
-        }))
-        .sort((a, b) => b.score - a.score);
+      var rows;
+      if (window.YUQING_SUMMARY && window.YUQING_SUMMARY.ranks) {
+        rows = window.YUQING_SUMMARY.ranks.slice();
+      } else {
+        const agg = {};
+        yqAll.forEach((r) => {
+          if (!agg[r.ent]) agg[r.ent] = { n: 0, hi: 0 };
+          agg[r.ent].n++;
+          if (r.level === "高") agg[r.ent].hi++;
+        });
+        rows = Object.entries(agg)
+          .map(([ent, v]) => ({
+            ent,
+            score: v.n * 8 + v.hi * 22,
+            hiPct: v.n ? Math.round((100 * v.hi) / v.n) : 0,
+          }))
+          .sort((a, b) => b.score - a.score);
+      }
       let list = !isPlatform() ? rows.filter((x) => x.ent === YUQING_FOCUS_ENT) : rows.slice(0, 8);
       if (!list.length && rows.length) list = [rows[0]];
       if (!list.length) list = [{ ent: "—", score: 0, hiPct: 0 }];
@@ -3324,10 +3410,11 @@
     const st = document.getElementById("cp-status-icons");
     if (st) {
       const qqSt = qq.length ? qq : mockQinquan;
-      const yqAct = yq.filter((x) => x.status === "待研判" || x.status === "处置中" || x.status === "监测中").length;
-      const yqDone = yq.filter((x) => x.status === "已归档" || x.status === "已核实" || x.status === "已监测" || x.status === "已处置" || x.status === "已办结").length;
+      const yqAct = pack ? pack.active : yq.filter((x) => x.status === "待研判" || x.status === "处置中" || x.status === "监测中").length;
+      const yqDone = pack ? pack.doneIcon : yq.filter((x) => x.status === "已归档" || x.status === "已核实" || x.status === "已监测" || x.status === "已处置" || x.status === "已办结").length;
+      const yqTotal = pack ? pack.total : yq.length;
       st.innerHTML = `
-        <div class="cp-sico"><span class="sn">${yq.length || 0}</span><span class="st">监测</span></div>
+        <div class="cp-sico"><span class="sn">${yqTotal || 0}</span><span class="st">监测</span></div>
         <div class="cp-sico"><span class="sn">${yqAct + qqSt.filter((x) => x.status === "在办").length}</span><span class="st">在办</span></div>
         <div class="cp-sico"><span class="sn">${yqDone + qqSt.filter((x) => x.status === "已办结").length}</span><span class="st">办结</span></div>`;
     }
@@ -3372,7 +3459,7 @@
     if (pageInfo) {
       pageInfo.textContent = total
         ? "第 " + yqTablePage + " / " + maxPage + " 页 · 每页 " + getDataTablePageSize() + " 条 · 当前 " + from + "–" + to + " / 共 " + total + " 条"
-        : "暂无数据";
+        : (yuqingDetailState === "loading" ? "舆情明细加载中…" : yuqingDetailState === "fail" ? "明细未能载入，驾驶舱汇总仍然有效" : "暂无数据");
     }
     if (btnPrev) btnPrev.disabled = yqTablePage <= 1 || total === 0;
     if (btnNext) btnNext.disabled = yqTablePage >= maxPage || total === 0;
@@ -4493,6 +4580,10 @@
     if (page === "yuqing") {
       renderYuqingTable();
       renderYuqingSub();
+      ensureYuqingDetail(function () {
+        renderYuqingTable();
+        renderYuqingSub();
+      });
     }
     if (page === "qinquan") {
       renderQinquanTable();
@@ -4541,7 +4632,17 @@
     if (!article || !rawEl) return;
     if (prdMarkdownRendered) return;
     if (typeof marked === "undefined" || typeof marked.parse !== "function") {
-      article.innerHTML = "<p>无法加载 Markdown 渲染库，请检查网络后刷新。</p>";
+      if (!window.__EQS_MARKED_LOADING) {
+        window.__EQS_MARKED_LOADING = 1;
+        var s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js";
+        s.onload = function () { ensurePrdMarkdownRendered(); };
+        s.onerror = function () {
+          article.innerHTML = "<p>无法加载 Markdown 渲染库，请检查网络后刷新。</p>";
+        };
+        document.body.appendChild(s);
+      }
+      article.innerHTML = "<p>文档加载中…</p>";
       return;
     }
     marked.setOptions({ breaks: true, gfm: true });
@@ -4799,6 +4900,12 @@
   renderHomeKpis();
   toggleEnterpriseFilters();
   initAdmin();
+  var chartLoader = document.createElement("script");
+  chartLoader.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
+  chartLoader.onload = function () {
+    if (typeof Chart !== "undefined") renderHomeCharts();
+  };
+  document.body.appendChild(chartLoader);
 })();
   </script>
 
