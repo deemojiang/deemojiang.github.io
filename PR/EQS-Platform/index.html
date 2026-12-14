@@ -3269,7 +3269,7 @@
 
     const near = pack ? pack.near : yq.filter((x) => x.status === "待研判").length;
     const over = pack ? pack.over : yq.filter((x) => x.status === "已超期").length;
-    const severe = pack ? pack.severe : yq.filter((x) => x.level === "高" && x.status !== "已处置" && x.status !== "已办结").length;
+    const severe = pack ? pack.severe : yq.filter((x) => x.level === "高" && x.status === "已超期").length;
     const elN = document.getElementById("cp-al-near");
     const elO = document.getElementById("cp-al-over");
     const elS = document.getElementById("cp-al-severe");
