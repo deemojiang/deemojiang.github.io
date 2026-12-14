@@ -2218,7 +2218,7 @@
   
   <script>
 (function () {
-  /** 入驻企业（名单去重后 27 家；浙江中晶科技在来源清单中重复出现） */
+  /** 入驻企业（原名单 27 家，另补桐昆集团） */
   const YUQING_FOCUS_ENT = "天能控股集团";
   const enterprises = [
     "天能控股集团",
@@ -2248,6 +2248,7 @@
     "浙江省长兴丝绸有限公司",
     "浙江集迈科微电子有限公司",
     "浙江顾渚山茶业有限公司",
+    "桐昆集团",
   ];
   const enterpriseSites = {
     "诺力智能装备股份有限公司": "www.noblelift.cn",
@@ -2301,6 +2302,7 @@
     ["长兴丝绸", "浙江省长兴丝绸有限公司"],
     ["集迈科", "浙江集迈科微电子有限公司"],
     ["顾渚山", "浙江顾渚山茶业有限公司"],
+    ["桐昆", "桐昆集团"],
   ];
   function canonicalEnterprise(name) {
     var s = String(name || "").trim();
@@ -4845,6 +4847,7 @@
       <tr><td>tn_energy</td><td>企业账号</td><td>天能控股集团</td><td>正常</td></tr>
       <tr><td>cw_group</td><td>企业账号</td><td>超威集团</td><td>正常</td></tr>`;
     document.getElementById("adm-audit-body").innerHTML = `
+      <tr><td>2026-12-14 21:02</td><td>admin</td><td>补录桐昆集团舆情</td><td>2358 条</td></tr>
       <tr><td>2026-12-14 20:53</td><td>admin</td><td>更新长兴县隐患台账</td><td>1.1–12.14，共 1024 条，入驻企业 91 条</td></tr>
       <tr><td>2026-12-14 17:32</td><td>admin</td><td>导入涉企舆情</td><td>31527 条</td></tr>
       <tr><td>2026-12-14 17:32</td><td>admin</td><td>手动处置已到期舆情</td><td>96 条</td></tr>
