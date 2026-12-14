@@ -115,6 +115,16 @@
       color: var(--text);
       font-size: 0.8rem;
     }
+    #proto-access-logout {
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    #proto-access-logout:hover { color: var(--text); border-color: var(--accent); }
     .top-bar.admin-mode .role-switch select {
       background: #fff;
       border-color: #cbd5e1;
@@ -1303,6 +1313,21 @@
             try { sessionStorage.setItem(KEY, v); } catch (e1) {}
             try { localStorage.setItem(KEY, v); } catch (e2) {}
           }
+          function lockGate() {
+            window.__EQS_GATE_OK = 0;
+            try { sessionStorage.removeItem(KEY); } catch (e1) {}
+            try { localStorage.removeItem(KEY); } catch (e2) {}
+            document.documentElement.classList.remove("proto-access-unlocked");
+            var inEl = document.getElementById("proto-access-pass");
+            var errEl = document.getElementById("proto-access-err");
+            if (inEl) inEl.value = "";
+            if (errEl) {
+              errEl.textContent = "";
+              if (String(errEl.className).indexOf("hidden") < 0) errEl.className += " hidden";
+            }
+            try { if (inEl) inEl.focus(); } catch (e3) {}
+          }
+          window.eqsLockGate = lockGate;
           function unlock() {
             writeStore(String(nowMs()));
             window.__EQS_GATE_OK = 1;
@@ -1374,6 +1399,7 @@
         <option value="platform">平台管理员（全县）</option>
         <option value="enterprise">企业账号（天能控股集团）</option>
       </select>
+      <button type="button" id="proto-access-logout" onclick="eqsLockGate()">退出</button>
     </div>
   </header>
 
