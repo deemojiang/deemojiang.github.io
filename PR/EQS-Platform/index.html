@@ -2214,6 +2214,7 @@
 
   <script src="anquan_data.js"></script>
   <script src="yuqing_summary.js"></script>
+  <script src="chart.umd.min.js"></script>
   
   <script>
 (function () {
@@ -3232,6 +3233,18 @@
     if (isPlatform()) return s.all;
     return s.byEnt[YUQING_FOCUS_ENT] || s.empty;
   }
+  function yuqingSubPack() {
+    if (mockYuqing.length) return null;
+    var s = window.YUQING_SUMMARY;
+    if (!s) return null;
+    var entNode = document.getElementById("flt-yuqing-ent");
+    var srcNode = document.getElementById("flt-yuqing-src");
+    var entF = entNode ? entNode.value : "";
+    var srcF = srcNode ? srcNode.value : "";
+    if (srcF) return null;
+    if (entF) return (s.byEnt && s.byEnt[entF]) || s.empty || null;
+    return yqStatPack();
+  }
   function yqMonthSeries(map, keys) {
     var out = [];
     var i;
@@ -3586,22 +3599,26 @@
     destroySubCharts();
     if (typeof Chart === "undefined") return;
     applyChartTheme();
-    const yq = getFilteredYuqing();
+    var subPack = yuqingSubPack();
+    const yq = subPack ? [] : getFilteredYuqing();
 
     const kWrap = document.getElementById("yq-sub-kpis");
     if (kWrap) {
-      const nNeg = yq.filter((x) => x.sentiment === "负面").length;
-      const nNeu = yq.filter((x) => x.sentiment === "中性").length;
-      const nPos = yq.filter((x) => x.sentiment === "正面").length;
+      const nNeg = subPack ? (subPack.bySentiment["负面"] || 0) : yq.filter((x) => x.sentiment === "负面").length;
+      const nNeu = subPack ? (subPack.bySentiment["中性"] || 0) : yq.filter((x) => x.sentiment === "中性").length;
+      const nPos = subPack ? (subPack.bySentiment["正面"] || 0) : yq.filter((x) => x.sentiment === "正面").length;
+      const nAll = subPack ? subPack.total : yq.length;
       kWrap.innerHTML = `
-        <div class="sub-kpi"><div class="sv">${yq.length}</div><div class="sl">监测条数（表）</div></div>
+        <div class="sub-kpi"><div class="sv">${nAll}</div><div class="sl">监测条数（表）</div></div>
         <div class="sub-kpi"><div class="sv">${nNeg}</div><div class="sl">负面</div></div>
         <div class="sub-kpi"><div class="sv">${nNeu}</div><div class="sl">中性</div></div>
         <div class="sub-kpi"><div class="sv">${nPos}</div><div class="sl">正面</div></div>`;
     }
 
     const yqYtd = monthAxis2026Ytd();
-    const dYtd = aggregateVoiceByMonthKeys(yq, yqYtd.keys);
+    const dYtd = subPack
+      ? { voice: yqMonthSeries(subPack.voice, yqYtd.keys), high: yqMonthSeries(subPack.highMonth, yqYtd.keys) }
+      : aggregateVoiceByMonthKeys(yq, yqYtd.keys);
     const zPad = yqYtd.keys.map(() => 0);
     pushSubChart({
       id: "chart-yq-trend",
@@ -3642,8 +3659,9 @@
       },
     });
 
-    const srcSub = countByField(yq, (r) => (r.src || "").trim() || "未标注");
-    const srcSubTop = topNMap(srcSub, 8, "其他");
+    const srcSubTop = subPack
+      ? { labels: subPack.src8Labels || [], data: subPack.src8Data || [] }
+      : topNMap(countByField(yq, (r) => (r.src || "").trim() || "未标注"), 8, "其他");
     const donutPal = ["rgba(56,189,248,0.88)", "rgba(167,139,250,0.88)", "rgba(244,114,182,0.85)", "rgba(74,222,128,0.82)", "rgba(251,191,36,0.85)", "rgba(129,140,248,0.85)", "rgba(45,212,191,0.82)", "rgba(248,113,113,0.82)", "rgba(148,163,184,0.8)"];
     const nSrc = srcSubTop.labels.length;
     pushSubChart({
@@ -3663,9 +3681,9 @@
       },
     });
 
-    const lvH = yq.filter((x) => x.level === "高").length;
-    const lvM = yq.filter((x) => x.level === "中").length;
-    const lvL = yq.filter((x) => x.level === "低").length;
+    const lvH = subPack ? ((subPack.byLevel && subPack.byLevel["高"]) || 0) : yq.filter((x) => x.level === "高").length;
+    const lvM = subPack ? ((subPack.byLevel && subPack.byLevel["中"]) || 0) : yq.filter((x) => x.level === "中").length;
+    const lvL = subPack ? ((subPack.byLevel && subPack.byLevel["低"]) || 0) : yq.filter((x) => x.level === "低").length;
     pushSubChart({
       id: "chart-yq-level",
       config: {
@@ -3686,10 +3704,12 @@
       },
     });
 
-    const stCount = {};
-    yq.forEach((r) => {
-      stCount[r.status] = (stCount[r.status] || 0) + 1;
-    });
+    const stCount = subPack && subPack.byStatus ? subPack.byStatus : {};
+    if (!subPack) {
+      yq.forEach((r) => {
+        stCount[r.status] = (stCount[r.status] || 0) + 1;
+      });
+    }
     const stLabs = Object.keys(stCount);
     pushSubChart({
       id: "chart-yq-status",
@@ -3712,8 +3732,9 @@
       },
     });
 
-    const mediaMap = countByField(yq, (r) => (r.channel || "").trim() || "未标注");
-    const mediaTop = topNMap(mediaMap, 12, "其他");
+    const mediaTop = subPack
+      ? { labels: subPack.mediaLabels || [], data: subPack.mediaData || [] }
+      : topNMap(countByField(yq, (r) => (r.channel || "").trim() || "未标注"), 12, "其他");
     pushSubChart({
       id: "chart-yq-media",
       config: {
@@ -3735,9 +3756,9 @@
       },
     });
 
-    const cNeg = yq.filter((x) => x.sentiment === "负面").length;
-    const cNeu = yq.filter((x) => x.sentiment === "中性").length;
-    const cPos = yq.filter((x) => x.sentiment === "正面").length;
+    const cNeg = subPack ? (subPack.bySentiment["负面"] || 0) : yq.filter((x) => x.sentiment === "负面").length;
+    const cNeu = subPack ? (subPack.bySentiment["中性"] || 0) : yq.filter((x) => x.sentiment === "中性").length;
+    const cPos = subPack ? (subPack.bySentiment["正面"] || 0) : yq.filter((x) => x.sentiment === "正面").length;
     pushSubChart({
       id: "chart-yq-sentiment",
       config: {
@@ -3750,8 +3771,9 @@
       },
     });
 
-    const pubMap = countByField(yq, (r) => (r.publisherType || "").trim() || "未标注");
-    const pubTop = topNMap(pubMap, 12, "其他");
+    const pubTop = subPack
+      ? { labels: subPack.pubLabels || [], data: subPack.pubData || [] }
+      : topNMap(countByField(yq, (r) => (r.publisherType || "").trim() || "未标注"), 12, "其他");
     pushSubChart({
       id: "chart-yq-publisher",
       config: {
@@ -3773,8 +3795,9 @@
       },
     });
 
-    const regMap = countByField(yq, normPubRegion);
-    const regTop = topNMap(regMap, 14, "其他");
+    const regTop = subPack
+      ? { labels: subPack.regLabels || [], data: subPack.regData || [] }
+      : topNMap(countByField(yq, normPubRegion), 14, "其他");
     pushSubChart({
       id: "chart-yq-region",
       config: {
@@ -3796,20 +3819,25 @@
       },
     });
 
-    const topicCount = {};
-    const topicStop = new Set(["舆情", "企业", "信息", "用户", "平台", "关联", "转载"]);
-    yq.forEach((r) => {
-      const segs = (r.summary || "")
-        .split(/[\s·、，。]+/)
-        .map((s) => s.trim())
-        .filter((s) => s.length >= 2);
-      segs.forEach((w) => {
-        if (!topicStop.has(w)) topicCount[w] = (topicCount[w] || 0) + 1;
+    var topicTop;
+    if (subPack && subPack.topicLabels) {
+      topicTop = subPack.topicLabels.map(function (name, i) { return [name, subPack.topicData[i] || 0]; });
+    } else {
+      const topicCount = {};
+      const topicStop = new Set(["舆情", "企业", "信息", "用户", "平台", "关联", "转载"]);
+      yq.forEach((r) => {
+        const segs = (r.summary || "")
+          .split(/[\s·、，。]+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 2);
+        segs.forEach((w) => {
+          if (!topicStop.has(w)) topicCount[w] = (topicCount[w] || 0) + 1;
+        });
       });
-    });
-    const topicTop = Object.entries(topicCount)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8);
+      topicTop = Object.entries(topicCount)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8);
+    }
     pushSubChart({
       id: "chart-yq-topics",
       config: {
@@ -4900,12 +4928,6 @@
   renderHomeKpis();
   toggleEnterpriseFilters();
   initAdmin();
-  var chartLoader = document.createElement("script");
-  chartLoader.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
-  chartLoader.onload = function () {
-    if (typeof Chart !== "undefined") renderHomeCharts();
-  };
-  document.body.appendChild(chartLoader);
 })();
   </script>
 
