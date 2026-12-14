@@ -1197,7 +1197,10 @@
       align-items: center;
       justify-content: center;
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
       z-index: 999999;
       padding: 1.25rem;
       background: radial-gradient(ellipse 120% 80% at 50% 30%, rgba(56, 189, 248, 0.12), transparent 55%),
@@ -1262,8 +1265,12 @@
       try {
         var K = "EQS_PROTO_ACCESS_TS";
         var TTL = 7200000;
-        var t = sessionStorage.getItem(K);
-        if (t && !isNaN(parseInt(t, 10)) && Date.now() - parseInt(t, 10) < TTL) {
+        var t = "";
+        try { t = sessionStorage.getItem(K) || ""; } catch (e1) {}
+        if (!t) { try { t = localStorage.getItem(K) || ""; } catch (e2) {} }
+        var n = parseInt(t, 10);
+        if (t && !isNaN(n) && new Date().getTime() - n < TTL) {
+          window.__EQS_GATE_OK = 1;
           document.documentElement.classList.add("proto-access-unlocked");
         }
       } catch (e) {}
@@ -1275,11 +1282,75 @@
     <div class="proto-access-card">
       <h1 id="proto-gate-title">企航联盟平台</h1>
       <p class="proto-gate-desc">请输入口令</p>
-      <form id="proto-access-form" autocomplete="off">
+      <form id="proto-access-form" method="post" action="#" autocomplete="off">
         <input type="password" id="proto-access-pass" name="proto-pass" maxlength="128" autofocus aria-required="true" aria-label="口令" />
         <button type="submit">进入平台</button>
         <p class="proto-gate-err hidden" id="proto-access-err" role="alert"></p>
       </form>
+      <script>
+        (function () {
+          var PASS = "Cxga@2026";
+          var KEY = "EQS_PROTO_ACCESS_TS";
+          var TTL = 7200000;
+          function nowMs() { return new Date().getTime(); }
+          function readStore() {
+            var t = "";
+            try { t = sessionStorage.getItem(KEY) || ""; } catch (e1) {}
+            if (!t) { try { t = localStorage.getItem(KEY) || ""; } catch (e2) {} }
+            return t;
+          }
+          function writeStore(v) {
+            try { sessionStorage.setItem(KEY, v); } catch (e1) {}
+            try { localStorage.setItem(KEY, v); } catch (e2) {}
+          }
+          function unlock() {
+            writeStore(String(nowMs()));
+            window.__EQS_GATE_OK = 1;
+            document.documentElement.classList.add("proto-access-unlocked");
+          }
+          function queryPass() {
+            var s = window.location.search || "";
+            var m = /(?:\?|&)proto-pass=([^&]*)/.exec(s);
+            if (!m) return "";
+            try { return decodeURIComponent(String(m[1]).replace(/\+/g, " ")).replace(/^\s+|\s+$/g, ""); }
+            catch (e3) { return ""; }
+          }
+          function stripPassFromUrl() {
+            try {
+              if (window.history && history.replaceState && /(?:\?|&)proto-pass=/.test(window.location.search || "")) {
+                history.replaceState(null, "", window.location.pathname + window.location.hash);
+              }
+            } catch (e4) {}
+          }
+          function showErr(msg) {
+            var errEl = document.getElementById("proto-access-err");
+            if (!errEl) return;
+            errEl.textContent = msg;
+            errEl.className = String(errEl.className || "").replace(/\bhidden\b/g, "");
+          }
+          if (queryPass() === PASS) {
+            unlock();
+            stripPassFromUrl();
+          }
+          var form = document.getElementById("proto-access-form");
+          if (form) {
+            form.onsubmit = function (ev) {
+              ev = ev || window.event;
+              if (ev && ev.preventDefault) ev.preventDefault();
+              if (ev) ev.returnValue = false;
+              var inEl = document.getElementById("proto-access-pass");
+              var v = inEl ? String(inEl.value || "").replace(/^\s+|\s+$/g, "") : "";
+              if (v === PASS) {
+                unlock();
+                if (inEl) inEl.value = "";
+              } else {
+                showErr("口令不正确。");
+              }
+              return false;
+            };
+          }
+        })();
+      </script>
     </div>
   </div>
 
@@ -2262,27 +2333,33 @@
 
   function getFilteredYuqing() {
     let rows = filterByRole(mockYuqing, "ent", YUQING_FOCUS_ENT);
-    const entF = document.getElementById("flt-yuqing-ent")?.value;
+    const entNode = document.getElementById("flt-yuqing-ent");
+    const entF = entNode ? entNode.value : "";
     if (entF) rows = rows.filter((r) => r.ent === entF);
-    const srcF = document.getElementById("flt-yuqing-src")?.value;
+    const srcNode = document.getElementById("flt-yuqing-src");
+    const srcF = srcNode ? srcNode.value : "";
     if (srcF) rows = rows.filter((r) => r.src === srcF);
     return rows;
   }
 
   function getFilteredQinquan() {
     let rows = filterByRole(mockQinquan, "ent");
-    const entF = document.getElementById("flt-qq-ent")?.value;
+    const entNode = document.getElementById("flt-qq-ent");
+    const entF = entNode ? entNode.value : "";
     if (entF) rows = rows.filter((r) => r.ent === entF);
-    const st = document.getElementById("flt-qq-status")?.value;
+    const stNode = document.getElementById("flt-qq-status");
+    const st = stNode ? stNode.value : "";
     if (st) rows = rows.filter((r) => r.status === st);
     return rows;
   }
 
   function getFilteredAnquan() {
     let rows = getAnquanRoleScopedRows();
-    const entF = document.getElementById("flt-aq-ent")?.value;
+    const entNode = document.getElementById("flt-aq-ent");
+    const entF = entNode ? entNode.value : "";
     if (entF && isPlatform()) rows = rows.filter((r) => matchAnquanEnterprisePick(r, entF));
-    const tab = document.getElementById("flt-aq-tab")?.value;
+    const tabNode = document.getElementById("flt-aq-tab");
+    const tab = tabNode ? tabNode.value : "";
     if (tab && tab !== "all") rows = rows.filter((r) => r.level === tab);
     return rows;
   }
@@ -2976,7 +3053,7 @@
   }
 
   function escapeHtml(s) {
-    return String(s ?? "")
+    return String(s == null ? "" : s)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -4156,7 +4233,8 @@
       },
     });
 
-    const entSel = (document.getElementById("flt-aq-ent")?.value || "").trim();
+    const entSelNode = document.getElementById("flt-aq-ent");
+    const entSel = ((entSelNode && entSelNode.value) || "").trim();
     let entListForStack = [];
     let stackRowBelongs = function (rec, lbl) {
       return anquanEnterpriseLabel(rec) === lbl;
@@ -4529,13 +4607,17 @@
     });
   });
 
-  document.getElementById("aq-page-prev")?.addEventListener("click", () => {
+  function bindClick(id, fn) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener("click", fn);
+  }
+  bindClick("aq-page-prev", function () {
     if (aqTablePage > 1) {
       aqTablePage--;
       renderAnquanTable();
     }
   });
-  document.getElementById("aq-page-next")?.addEventListener("click", () => {
+  bindClick("aq-page-next", function () {
     const full = getAnquanTableFullRows();
     const maxPage = Math.max(1, Math.ceil(full.length / getDataTablePageSize()) || 1);
     if (aqTablePage < maxPage) {
@@ -4543,14 +4625,13 @@
       renderAnquanTable();
     }
   });
-
-  document.getElementById("yq-page-prev")?.addEventListener("click", () => {
+  bindClick("yq-page-prev", function () {
     if (yqTablePage > 1) {
       yqTablePage--;
       renderYuqingTable();
     }
   });
-  document.getElementById("yq-page-next")?.addEventListener("click", () => {
+  bindClick("yq-page-next", function () {
     const full = getFilteredYuqing();
     const maxPage = Math.max(1, Math.ceil(full.length / getDataTablePageSize()) || 1);
     if (yqTablePage < maxPage) {
@@ -4558,13 +4639,13 @@
       renderYuqingTable();
     }
   });
-  document.getElementById("qq-page-prev")?.addEventListener("click", () => {
+  bindClick("qq-page-prev", function () {
     if (qqTablePage > 1) {
       qqTablePage--;
       renderQinquanTable();
     }
   });
-  document.getElementById("qq-page-next")?.addEventListener("click", () => {
+  bindClick("qq-page-next", function () {
     const full = getFilteredQinquan();
     const maxPage = Math.max(1, Math.ceil(full.length / getDataTablePageSize()) || 1);
     if (qqTablePage < maxPage) {
@@ -4633,10 +4714,16 @@
 
   function prototypeAccessExpireIfNeeded() {
     try {
+      if (window.__EQS_GATE_OK) return;
       if (!document.documentElement.classList.contains("proto-access-unlocked")) return;
-      var t = sessionStorage.getItem(PROTOTYPE_ACCESS_KEY);
-      if (!t || Date.now() - parseInt(t, 10) >= PROTOTYPE_ACCESS_TTL_MS) {
-        sessionStorage.removeItem(PROTOTYPE_ACCESS_KEY);
+      var t = "";
+      try { t = sessionStorage.getItem(PROTOTYPE_ACCESS_KEY) || ""; } catch (e1) {}
+      if (!t) { try { t = localStorage.getItem(PROTOTYPE_ACCESS_KEY) || ""; } catch (e2) {} }
+      var n = parseInt(t, 10);
+      if (!t || isNaN(n)) return;
+      if (Date.now() - n >= PROTOTYPE_ACCESS_TTL_MS) {
+        try { sessionStorage.removeItem(PROTOTYPE_ACCESS_KEY); } catch (e3) {}
+        try { localStorage.removeItem(PROTOTYPE_ACCESS_KEY); } catch (e4) {}
         document.documentElement.classList.remove("proto-access-unlocked");
         var gateErr = document.getElementById("proto-access-err");
         var gateIn = document.getElementById("proto-access-pass");
@@ -4646,14 +4733,15 @@
         }
         if (gateIn) {
           gateIn.value = "";
-          gateIn.focus();
+          try { gateIn.focus(); } catch (e5) {}
         }
       }
-    } catch (e2) {}
+    } catch (e6) {}
   }
 
-  document.getElementById("proto-access-form")?.addEventListener("submit", function (ev) {
-    ev.preventDefault();
+  var protoAccessForm = document.getElementById("proto-access-form");
+  if (protoAccessForm) protoAccessForm.addEventListener("submit", function (ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
     var errEl = document.getElementById("proto-access-err");
     var inEl = document.getElementById("proto-access-pass");
     if (errEl) {
@@ -4661,18 +4749,16 @@
       errEl.classList.add("hidden");
     }
     if (!inEl) return;
-    var v = String(inEl.value || "").trim();
+    var v = String(inEl.value || "").replace(/^\s+|\s+$/g, "");
     if (v === PROTOTYPE_ACCESS_PASS) {
-      try {
-        sessionStorage.setItem(PROTOTYPE_ACCESS_KEY, String(Date.now()));
-      } catch (e3) {}
+      try { sessionStorage.setItem(PROTOTYPE_ACCESS_KEY, String(Date.now())); } catch (e3) {}
+      try { localStorage.setItem(PROTOTYPE_ACCESS_KEY, String(Date.now())); } catch (e4) {}
+      window.__EQS_GATE_OK = 1;
       document.documentElement.classList.add("proto-access-unlocked");
       inEl.value = "";
-    } else {
-      if (errEl) {
-        errEl.textContent = "口令不正确。";
-        errEl.classList.remove("hidden");
-      }
+    } else if (errEl) {
+      errEl.textContent = "口令不正确。";
+      errEl.classList.remove("hidden");
     }
   });
 
