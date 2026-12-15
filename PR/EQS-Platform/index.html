@@ -3236,7 +3236,6 @@
     return s.byEnt[YUQING_FOCUS_ENT] || s.empty;
   }
   function yuqingSubPack() {
-    if (mockYuqing.length) return null;
     var s = window.YUQING_SUMMARY;
     if (!s) return null;
     var entNode = document.getElementById("flt-yuqing-ent");
@@ -3244,6 +3243,8 @@
     var entF = entNode ? entNode.value : "";
     var srcF = srcNode ? srcNode.value : "";
     if (srcF) return null;
+    if (entF === "长兴太湖龙之梦旅游营销管理有限公司" && s.byEnt && s.byEnt[entF]) return s.byEnt[entF];
+    if (mockYuqing.length) return null;
     if (entF) return (s.byEnt && s.byEnt[entF]) || s.empty || null;
     return yqStatPack();
   }
